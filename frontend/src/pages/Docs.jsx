@@ -1,7 +1,7 @@
 import React from 'react';
-import { 
-  BookOpen, Sparkles, Upload, ArrowRight, CheckCircle2, 
-  Rocket, Key, Layers, RefreshCw, FileText, HelpCircle, 
+import {
+  BookOpen, Sparkles, Upload, ArrowRight, CheckCircle2,
+  Rocket, Key, Layers, RefreshCw, FileText, HelpCircle,
   GitBranch, ExternalLink, HardDrive, Zap, Smartphone,
   Package, History, ShieldCheck
 } from 'lucide-react';
@@ -9,7 +9,7 @@ import {
 const Docs = () => {
   return (
     <div className="docs-page fade-in" style={{ paddingBottom: '60px' }}>
-      
+
       {/* ── 1. Hero Header ──────────────────────────────────────────────────── */}
       <div style={{ textAlign: 'center', margin: '1rem 0 2.5rem' }}>
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', padding: '4px 14px', borderRadius: '20px', background: 'rgba(99, 102, 241, 0.12)', border: '1px solid rgba(99, 102, 241, 0.25)', marginBottom: '0.85rem' }}>
@@ -28,7 +28,7 @@ const Docs = () => {
 
       {/* ── 2. Core Architecture Highlights ────────────────────────────────── */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '1.25rem', marginBottom: '3rem' }}>
-        
+
         {/* Card 1 */}
         <div className="glass" style={{ padding: '1.6rem', borderRadius: '20px', border: '1px solid rgba(99, 102, 241, 0.25)', background: 'linear-gradient(145deg, rgba(99, 102, 241, 0.04) 0%, rgba(15, 23, 42, 0.7) 100%)' }}>
           <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'rgba(99, 102, 241, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#a5b4fc', marginBottom: '1rem' }}>
@@ -87,7 +87,7 @@ const Docs = () => {
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '1.5rem' }}>
-          
+
           {/* Method 1: Local File */}
           <div className="glass" style={{ padding: '1.75rem', borderRadius: '20px', border: '1px solid rgba(56, 189, 248, 0.25)', background: 'linear-gradient(145deg, rgba(56, 189, 248, 0.03) 0%, rgba(15, 23, 42, 0.8) 100%)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
@@ -166,7 +166,7 @@ const Docs = () => {
       {/* ── 4. Coming Soon Teasers & App Updates Guide ─────────────────────── */}
       <section style={{ marginBottom: '3.5rem' }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '1.5rem' }}>
-          
+
           {/* Teaser Guide */}
           <div className="glass" style={{ padding: '1.6rem', borderRadius: '20px', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.75rem' }}>
@@ -217,7 +217,7 @@ const Docs = () => {
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '1rem' }}>
-          
+
           <div className="glass" style={{ padding: '1.35rem', borderRadius: '16px', border: '1px solid rgba(255, 255, 255, 0.06)' }}>
             <h4 style={{ color: 'white', margin: '0 0 0.45rem', fontSize: '0.96rem', fontWeight: 700 }}>
               Q: What is the maximum APK upload size?
