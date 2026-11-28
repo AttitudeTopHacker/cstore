@@ -2636,13 +2636,13 @@ const UserDashboard = () => {
       {/* Logout Confirmation */}
       <ConfirmModal
         isOpen={showLogoutModal}
-        title="Logout?"
-        message="Are you sure you want to log out from CStore?"
+        title="Sign Out"
+        message="Are you sure you want to sign out of CStore?"
         onConfirm={handleLogout}
         onCancel={() => setShowLogoutModal(false)}
         type="danger"
-        confirmText="Yes, Logout"
-        cancelText="Stay"
+        confirmText="Sign Out"
+        cancelText="Stay Signed In"
       />
 
       {/* Update App Modal */}

@@ -210,6 +210,8 @@ const AdminDashboard = () => {
       title: 'Delete App?',
       message: 'Are you sure you want to permanently delete this application? This action cannot be undone.',
       type: 'danger',
+      confirmText: 'Delete Permanently',
+      cancelText: 'Cancel',
       onConfirm: async () => {
         try {
           const { error: delErr } = await supabase.from('apps').delete().eq('id', id);
@@ -228,6 +230,8 @@ const AdminDashboard = () => {
       title: `${newStatus === 'suspended' ? 'Suspend' : 'Activate'} User?`,
       message: `Are you sure you want to ${newStatus === 'suspended' ? 'suspend' : 're-activate'} this user's account?`,
       type: newStatus === 'suspended' ? 'danger' : 'primary',
+      confirmText: newStatus === 'suspended' ? 'Suspend Account' : 'Activate Account',
+      cancelText: 'Cancel',
       onConfirm: async () => {
         try {
           const { error: patchErr } = await supabase.from('users').update({ status: newStatus }).eq('id', userId);
@@ -280,6 +284,8 @@ const AdminDashboard = () => {
       title: `Remove ${memberName}?`,
       message: 'Are you sure you want to remove this contributor from the Core Team showcase?',
       type: 'danger',
+      confirmText: 'Remove Member',
+      cancelText: 'Cancel',
       onConfirm: async () => {
         try {
           const { error } = await supabase.from('core_team').delete().eq('id', id);
@@ -363,6 +369,8 @@ const AdminDashboard = () => {
       title: `Remove ${name}?`,
       message: 'Are you sure you want to remove this upcoming release teaser?',
       type: 'danger',
+      confirmText: 'Delete Teaser',
+      cancelText: 'Cancel',
       onConfirm: async () => {
         try {
           const { error } = await supabase.from('upcoming_releases').delete().eq('id', id);
@@ -534,9 +542,11 @@ const AdminDashboard = () => {
           <button 
             onClick={() => setModalConfig({
               isOpen: true,
-              title: 'Logout?',
-              message: 'Are you sure you want to log out from the Admin Panel?',
+              title: 'Sign Out',
+              message: 'Are you sure you want to sign out from the Admin Panel?',
               type: 'danger',
+              confirmText: 'Sign Out',
+              cancelText: 'Stay Signed In',
               onConfirm: handleLogout
             })}
             style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', color: '#ef4444', padding: '9px 16px', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontFamily: 'inherit', fontWeight: 600 }}
@@ -1820,6 +1830,8 @@ const AdminDashboard = () => {
         onConfirm={modalConfig.onConfirm}
         onCancel={() => setModalConfig(prev => ({ ...prev, isOpen: false }))}
         type={modalConfig.type}
+        confirmText={modalConfig.confirmText || 'Confirm'}
+        cancelText={modalConfig.cancelText || 'Cancel'}
       />
 
       {/* Update App Modal (Admin Panel: local directory upload only) */}
