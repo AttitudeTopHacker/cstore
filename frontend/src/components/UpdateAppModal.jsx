@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Upload, File, Image as ImageIcon, CheckCircle, AlertCircle, Loader2, X, GitBranch, Rocket, Download, Sparkles } from 'lucide-react';
+import { Upload, File, Image as ImageIcon, CheckCircle, CheckCircle2, AlertCircle, Loader2, X, GitBranch, Rocket, Download, Sparkles, Key } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { useAuth, isAdminUser } from '../context/AuthContext';
 import { parseApkMetadata, getAppCategory, cleanAppDescription, CATEGORIES } from '../utils/apkMetadata';
@@ -95,7 +95,8 @@ const UpdateAppModal = ({ isOpen, onClose, app, token, onSuccess, allowGitHub = 
         tagName: data.tag_name,
         apkName: apkAsset.name,
         apkSize: (apkAsset.size / (1024 * 1024)).toFixed(1) + ' MB',
-        downloadUrl: apkAsset.browser_download_url
+        downloadUrl: apkAsset.browser_download_url,
+        apiUrl: apkAsset.url
       });
 
       // Suggest the release tag as version
@@ -182,16 +183,24 @@ const UpdateAppModal = ({ isOpen, onClose, app, token, onSuccess, allowGitHub = 
         setUploadProgress(5);
         let blob = null;
 
+        // Try local dev proxy first if running with Vite
         try {
           const proxyRes = await fetch(`/api/download-github-apk?url=${encodeURIComponent(githubRelease.downloadUrl)}`, {
             headers: githubPat ? { 'x-github-token': githubPat } : {}
           });
-          if (proxyRes.ok) blob = await proxyRes.blob();
+          const ct = proxyRes.headers.get('content-type') || '';
+          if (proxyRes.ok && !ct.includes('text/html')) {
+            blob = await proxyRes.blob();
+          }
         } catch (_) {}
 
+        // Fallback: direct fetch from GitHub asset API or direct release URL
         if (!blob) {
           try {
-            const directRes = await fetch(githubRelease.downloadUrl);
+            const fetchHeaders = { 'Accept': 'application/octet-stream' };
+            if (githubPat) fetchHeaders['Authorization'] = `Bearer ${githubPat}`;
+            const targetUrl = githubRelease.apiUrl || githubRelease.downloadUrl;
+            const directRes = await fetch(targetUrl, { headers: fetchHeaders });
             if (directRes.ok) blob = await directRes.blob();
           } catch (_) {}
         }
@@ -297,8 +306,7 @@ const UpdateAppModal = ({ isOpen, onClose, app, token, onSuccess, allowGitHub = 
         } : {
           updated_by_admin: false,
           last_updated_by: null
-        }),
-        updated_at: new Date().toISOString()
+        })
       }).eq('id', app.id);
 
       if (updateError) throw updateError;
@@ -567,30 +575,71 @@ const UpdateAppModal = ({ isOpen, onClose, app, token, onSuccess, allowGitHub = 
                     </button>
                   </div>
 
-                  {/* Private Repo PAT toggle */}
-                  <div style={{ marginBottom: '0.4rem' }}>
-                    <button
-                      type="button"
-                      onClick={() => setShowPatInput(!showPatInput)}
-                      style={{ background: 'none', border: 'none', color: '#a5b4fc', fontSize: '0.76rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', textDecoration: 'underline' }}
-                    >
-                      🔑 Private Repo? {showPatInput ? 'Hide Token' : 'Add GitHub Access Token'}
-                    </button>
-                    {showPatInput && (
-                      <div style={{ marginTop: '0.35rem' }}>
-                        <input
-                          type="password"
-                          placeholder="GitHub Personal Access Token (ghp_...)"
-                          value={githubPat}
-                          onChange={(e) => setGithubPat(e.target.value)}
-                          style={{ width: '100%', padding: '7px 11px', borderRadius: '8px', background: 'rgba(0,0,0,0.5)', border: '1px solid rgba(255,255,255,0.1)', color: 'white', fontSize: '0.8rem' }}
-                        />
-                        <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block', marginTop: '2px' }}>
-                          Saved in browser localStorage. Requires only repo/contents read access.
-                        </span>
+                  {/* GitHub Account Connection / Private Repo Token */}
+                  {githubPat ? (
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 10px', borderRadius: '8px', background: 'rgba(16, 185, 129, 0.1)', border: '1px solid rgba(16, 185, 129, 0.25)', marginBottom: '0.65rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', color: '#34d399', fontWeight: 700 }}>
+                        <CheckCircle2 size={13} />
+                        <span>GitHub Connected (Private & Public Access Active)</span>
                       </div>
-                    )}
-                  </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          localStorage.removeItem('cstore_gh_pat');
+                          setGithubPat('');
+                        }}
+                        style={{ background: 'none', border: 'none', color: '#94a3b8', fontSize: '0.72rem', cursor: 'pointer', textDecoration: 'underline' }}
+                      >
+                        Disconnect
+                      </button>
+                    </div>
+                  ) : (
+                    <div style={{ marginBottom: '0.65rem' }}>
+                      <button
+                        type="button"
+                        onClick={() => setShowPatInput(!showPatInput)}
+                        style={{ background: 'none', border: 'none', color: '#a5b4fc', fontSize: '0.76rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', textDecoration: 'underline' }}
+                      >
+                        <Key size={11} /> {showPatInput ? 'Hide GitHub Token Input' : 'Connect GitHub Token (for Private Repos)'}
+                      </button>
+                      {showPatInput && (
+                        <div style={{ marginTop: '0.35rem', padding: '8px 10px', borderRadius: '8px', background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(255,255,255,0.08)' }}>
+                          <div style={{ display: 'flex', gap: '6px' }}>
+                            <input
+                              type="password"
+                              placeholder="Paste GitHub Token (ghp_...)"
+                              value={githubPat}
+                              onChange={(e) => setGithubPat(e.target.value)}
+                              style={{ flex: 1, padding: '6px 10px', borderRadius: '6px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.15)', color: 'white', fontSize: '0.78rem' }}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (githubPat.trim()) {
+                                  localStorage.setItem('cstore_gh_pat', githubPat.trim());
+                                  setShowPatInput(false);
+                                }
+                              }}
+                              style={{ padding: '6px 12px', borderRadius: '6px', background: 'var(--primary)', color: 'white', border: 'none', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }}
+                            >
+                              Connect
+                            </button>
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '5px', flexWrap: 'wrap', gap: '4px' }}>
+                            <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Saved in browser. Requires read access to repo releases.</span>
+                            <a
+                              href="https://github.com/settings/tokens/new?description=CStore+Deployment&scopes=repo"
+                              target="_blank"
+                              rel="noreferrer"
+                              style={{ fontSize: '0.68rem', color: '#a5b4fc', textDecoration: 'underline' }}
+                            >
+                              Generate Token on GitHub (1-Click) ↗
+                            </a>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   {githubError && (
                     <div style={{ color: '#ef4444', fontSize: '0.8rem', marginTop: '0.3rem' }}>{githubError}</div>

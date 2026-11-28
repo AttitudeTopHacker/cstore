@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { 
-  User, Download, Calendar, Mail, LayoutGrid, LogOut, Package, 
-  Upload, RefreshCw, Rocket, GitBranch, Terminal, Copy, CheckCircle2, 
+import {
+  User, Download, Calendar, Mail, LayoutGrid, LogOut, Package,
+  Upload, RefreshCw, Rocket, GitBranch, Terminal, Copy, CheckCircle2,
   Plus, Sparkles, AlertCircle, File, Loader2, ArrowRight, Image as ImageIcon,
-  Info, X, ExternalLink, FileText, Sliders, Edit3, Pencil
+  Info, X, ExternalLink, FileText, Sliders, Edit3, Pencil, ChevronRight, Key
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../supabaseClient';
@@ -113,7 +113,8 @@ const UserDashboard = () => {
           releaseName: data.name || data.tag_name,
           apkName: apkAsset.name,
           apkSize: (apkAsset.size / (1024 * 1024)).toFixed(1) + ' MB',
-          downloadUrl: apkAsset.browser_download_url
+          downloadUrl: apkAsset.browser_download_url,
+          apiUrl: apkAsset.url
         }
       }));
     } catch (err) {
@@ -283,8 +284,7 @@ const UserDashboard = () => {
           name: draftForm.name.trim(),
           description: draftForm.description.trim(),
           icon_url: finalIconUrl,
-          is_draft: false,
-          updated_at: new Date().toISOString()
+          is_draft: false
         })
         .eq('id', selectedDraftApp.id);
 
@@ -321,11 +321,11 @@ const UserDashboard = () => {
       setDownloads(userDownloads);
 
       if (currentUserId || currentUserEmail) {
-        setMyApps(allApps.filter(app => 
+        setMyApps(allApps.filter(app =>
           (currentUserId && app.user_id === currentUserId) ||
           (currentUserEmail && app.publisher_email && app.publisher_email.toLowerCase() === currentUserEmail.toLowerCase())
         ));
-        setMyUpcoming(allUpcoming.filter(item => 
+        setMyUpcoming(allUpcoming.filter(item =>
           (currentUserId && item.created_by === currentUserId) ||
           (currentUserEmail && item.creator_email && item.creator_email.toLowerCase() === currentUserEmail.toLowerCase())
         ));
@@ -367,28 +367,32 @@ const UserDashboard = () => {
         const release = publishModal.githubRelease;
         let blob = null;
 
-        // Try local dev proxy first
+        // Try local dev proxy first if running with Vite
         try {
           const proxyRes = await fetch(`/api/download-github-apk?url=${encodeURIComponent(release.downloadUrl)}`, {
             headers: publishModal.githubPat ? { 'x-github-token': publishModal.githubPat } : {}
           });
-          if (proxyRes.ok) {
+          const ct = proxyRes.headers.get('content-type') || '';
+          if (proxyRes.ok && !ct.includes('text/html')) {
             blob = await proxyRes.blob();
           }
-        } catch (_) {}
+        } catch (_) { }
 
-        // Fallback: direct fetch
+        // Fallback: direct fetch from GitHub asset API or direct URL
         if (!blob) {
           try {
-            const directRes = await fetch(release.downloadUrl);
+            const fetchHeaders = { 'Accept': 'application/octet-stream' };
+            if (publishModal.githubPat) fetchHeaders['Authorization'] = `Bearer ${publishModal.githubPat}`;
+            const targetUrl = release.apiUrl || release.downloadUrl;
+            const directRes = await fetch(targetUrl, { headers: fetchHeaders });
             if (directRes.ok) {
               blob = await directRes.blob();
             }
-          } catch (_) {}
+          } catch (_) { }
         }
 
         if (!blob) {
-          throw new Error('Unable to stream APK directly from GitHub. Please check network or use Option A.');
+          throw new Error('Unable to stream APK directly from GitHub. Please check network, token permissions, or select local file.');
         }
 
         apkFile = new File([blob], release.apkName, { type: 'application/vnd.android.package-archive' });
@@ -450,7 +454,7 @@ const UserDashboard = () => {
             const { data: { publicUrl } } = supabase.storage.from('cstore-icons').getPublicUrl(iconFileName);
             liveIconUrl = publicUrl;
           }
-        } catch (_) {}
+        } catch (_) { }
       }
 
       const effectiveVersion = (releaseItem.version && releaseItem.version !== 'Coming Soon')
@@ -474,7 +478,7 @@ const UserDashboard = () => {
               size: currentApp.size,
               changelog: `Updated to ${effectiveVersion}`
             }]);
-          } catch (_) {}
+          } catch (_) { }
         }
 
         const { error: appUpdateErr } = await supabase
@@ -485,8 +489,7 @@ const UserDashboard = () => {
             file_url: finalFileUrl,
             size: sizeMB,
             is_chunked: isChunked,
-            chunk_count: totalChunks,
-            updated_at: new Date().toISOString()
+            chunk_count: totalChunks
           })
           .eq('id', releaseItem.existing_app_id);
 
@@ -616,7 +619,7 @@ const UserDashboard = () => {
 
   return (
     <div style={{ padding: '2.5rem 0' }}>
-      
+
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '2rem', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
@@ -714,10 +717,10 @@ const UserDashboard = () => {
               style={{
                 padding: 'clamp(1.15rem, 3.5vw, 1.4rem)',
                 borderRadius: '18px',
-                border: item.is_published 
-                  ? '1px solid rgba(16, 185, 129, 0.35)' 
-                  : isAppUpdate(item) 
-                    ? '1px solid rgba(245, 158, 11, 0.3)' 
+                border: item.is_published
+                  ? '1px solid rgba(16, 185, 129, 0.35)'
+                  : isAppUpdate(item)
+                    ? '1px solid rgba(245, 158, 11, 0.3)'
                     : '1px solid rgba(168, 85, 247, 0.3)',
                 background: isAppUpdate(item)
                   ? 'linear-gradient(145deg, rgba(245, 158, 11, 0.04) 0%, rgba(15, 23, 42, 0.7) 100%)'
@@ -800,24 +803,24 @@ const UserDashboard = () => {
                       type="button"
                       onClick={() => handleOpenEditTeaser(item)}
                       style={{
-                        fontSize: '0.64rem',
-                        padding: '3px 8px',
+                        fontSize: '0.68rem',
+                        padding: '3px 9px',
                         borderRadius: '20px',
-                        background: 'rgba(255, 255, 255, 0.05)',
-                        color: '#cbd5e1',
+                        background: 'rgba(255, 255, 255, 0.06)',
+                        color: '#c7d2fe',
                         border: '1px solid rgba(255, 255, 255, 0.15)',
                         fontWeight: 700,
                         cursor: 'pointer',
                         display: 'inline-flex',
                         alignItems: 'center',
-                        gap: '3px',
+                        gap: '4px',
                         transition: 'all 0.2s'
                       }}
                       onMouseEnter={e => { e.currentTarget.style.background = 'rgba(99, 102, 241, 0.2)'; e.currentTarget.style.color = '#fff'; e.currentTarget.style.borderColor = 'var(--primary)'; }}
-                      onMouseLeave={e => { e.currentTarget.style.background = 'rgba(255, 255, 255, 0.05)'; e.currentTarget.style.color = '#cbd5e1'; e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.15)'; }}
-                      title="Edit progress & milestone"
+                      onMouseLeave={e => { e.currentTarget.style.background = 'rgba(255, 255, 255, 0.06)'; e.currentTarget.style.color = '#c7d2fe'; e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.15)'; }}
+                      title="Edit teaser details & milestone"
                     >
-                      <Edit3 size={10} /> Edit
+                      <Edit3 size={11} /> Edit
                     </button>
                     {item.is_published ? (
                       <span style={{
@@ -905,8 +908,8 @@ const UserDashboard = () => {
                   </div>
                 </div>
 
-                {/* 3. Description / Tagline row with More button */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', margin: '0 0 1.1rem' }}>
+                {/* 3. Description / Tagline row with compact > arrow */}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', margin: '0 0 1rem' }}>
                   <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0, lineHeight: 1.4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
                     {item.tagline || item.description || 'Upcoming Android release.'}
                   </p>
@@ -914,16 +917,15 @@ const UserDashboard = () => {
                     type="button"
                     onClick={() => setSelectedTeaserDetails(item)}
                     style={{
+                      width: '28px',
+                      height: '28px',
+                      borderRadius: '50%',
                       background: 'rgba(255, 255, 255, 0.06)',
-                      border: '1px solid rgba(255, 255, 255, 0.16)',
+                      border: '1px solid rgba(255, 255, 255, 0.15)',
                       color: '#cbd5e1',
-                      padding: '4px 9px',
-                      borderRadius: '7px',
-                      fontSize: '0.72rem',
-                      fontWeight: 700,
                       display: 'inline-flex',
                       alignItems: 'center',
-                      gap: '0.25rem',
+                      justifyContent: 'center',
                       cursor: 'pointer',
                       flexShrink: 0,
                       transition: 'all 0.2s'
@@ -936,51 +938,24 @@ const UserDashboard = () => {
                       e.currentTarget.style.background = 'rgba(255, 255, 255, 0.06)';
                       e.currentTarget.style.color = '#cbd5e1';
                     }}
-                    title="Read full detailed description"
+                    title="View Teaser Details"
                   >
-                    <Info size={12} /> More
+                    <ChevronRight size={14} />
                   </button>
                 </div>
 
-                {/* 4. Progress bar with interactive Update action */}
+                {/* 4. Progress bar: Clean, uncluttered, no redundant update buttons */}
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.72rem', color: 'var(--text-muted)', marginBottom: '5px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <span>Pipeline Progress</span>
-                      <button
-                        type="button"
-                        onClick={() => handleOpenEditTeaser(item)}
-                        style={{
-                          background: 'rgba(99, 102, 241, 0.15)',
-                          border: '1px solid rgba(99, 102, 241, 0.3)',
-                          color: '#c084fc',
-                          padding: '1px 7px',
-                          borderRadius: '6px',
-                          fontSize: '0.68rem',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '3px',
-                          transition: 'all 0.2s'
-                        }}
-                        title="Click to update pipeline progress"
-                      >
-                        <Sliders size={10} /> Update
-                      </button>
-                    </div>
-                    <span
-                      onClick={() => handleOpenEditTeaser(item)}
-                      style={{ color: '#a5b4fc', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}
-                      title="Click to edit progress"
-                    >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.74rem', color: 'var(--text-muted)', marginBottom: '5px' }}>
+                    <span>Pipeline Progress</span>
+                    <span style={{ color: '#a5b4fc', fontWeight: 700 }}>
                       {item.progress}% Completed
                     </span>
                   </div>
                   <div
                     onClick={() => handleOpenEditTeaser(item)}
                     style={{ height: '7px', borderRadius: '4px', background: 'rgba(255,255,255,0.08)', overflow: 'hidden', cursor: 'pointer' }}
-                    title="Click to update progress"
+                    title="Click to edit progress"
                   >
                     <div style={{
                       height: '100%',
@@ -995,7 +970,25 @@ const UserDashboard = () => {
                 </div>
               </div>
 
-              {!item.is_published && (
+              {item.is_published ? (
+                <div style={{
+                  width: '100%',
+                  padding: '8px',
+                  borderRadius: '10px',
+                  background: 'rgba(16, 185, 129, 0.1)',
+                  border: '1px solid rgba(16, 185, 129, 0.25)',
+                  color: '#34d399',
+                  fontSize: '0.8rem',
+                  fontWeight: 700,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '0.4rem',
+                  marginTop: '0.5rem'
+                }}>
+                  <CheckCircle2 size={14} /> Live on CStore
+                </div>
+              ) : (
                 <button
                   onClick={() => setPublishModal({
                     isOpen: true,
@@ -1015,18 +1008,18 @@ const UserDashboard = () => {
                   className="btn-primary"
                   style={{
                     width: '100%',
-                    padding: '10px',
-                    fontSize: '0.85rem',
+                    padding: '9px 12px',
+                    fontSize: '0.82rem',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     gap: '0.45rem',
-                    background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-                    boxShadow: '0 4px 14px rgba(16, 185, 129, 0.3)',
+                    background: isAppUpdate(item) ? 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)' : 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                    boxShadow: isAppUpdate(item) ? '0 4px 14px rgba(245, 158, 11, 0.25)' : '0 4px 14px rgba(16, 185, 129, 0.25)',
                     marginTop: '0.5rem'
                   }}
                 >
-                  <Upload size={14} /> Link / Import APK & Go Live
+                  <Rocket size={14} /> Launch / Upload APK
                 </button>
               )}
             </div>
@@ -1194,7 +1187,7 @@ const UserDashboard = () => {
 
       {/* ── 3. MY UPLOADED APPS ─────────────────────────────────────────── */}
       {(() => {
-        const publishedApps = myApps.filter(app => !app.is_draft && !( !app.icon_url && app.upload_source === 'github' ));
+        const publishedApps = myApps.filter(app => !app.is_draft && !(!app.icon_url && app.upload_source === 'github'));
 
         return (
           <>
@@ -1259,36 +1252,36 @@ const UserDashboard = () => {
                         )}
                         {/* Source Badge: GitHub CI/CD vs Manual */}
                         {isGitHubSource(app) ? (
-                          <span 
-                            style={{ 
-                              fontSize: '0.68rem', 
-                              padding: '2px 8px', 
-                              borderRadius: '6px', 
-                              background: 'rgba(99, 102, 241, 0.15)', 
-                              color: '#a5b4fc', 
-                              border: '1px solid rgba(99, 102, 241, 0.3)', 
-                              fontWeight: 700, 
-                              display: 'inline-flex', 
-                              alignItems: 'center', 
-                              gap: '0.3rem' 
+                          <span
+                            style={{
+                              fontSize: '0.68rem',
+                              padding: '2px 8px',
+                              borderRadius: '6px',
+                              background: 'rgba(99, 102, 241, 0.15)',
+                              color: '#a5b4fc',
+                              border: '1px solid rgba(99, 102, 241, 0.3)',
+                              fontWeight: 700,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.3rem'
                             }}
                             title="Deployed automatically via GitHub Actions CI/CD"
                           >
                             <GitBranch size={11} /> GitHub CI/CD
                           </span>
                         ) : (
-                          <span 
-                            style={{ 
-                              fontSize: '0.68rem', 
-                              padding: '2px 8px', 
-                              borderRadius: '6px', 
-                              background: 'rgba(56, 189, 248, 0.12)', 
-                              color: '#38bdf8', 
-                              border: '1px solid rgba(56, 189, 248, 0.25)', 
-                              fontWeight: 700, 
-                              display: 'inline-flex', 
-                              alignItems: 'center', 
-                              gap: '0.3rem' 
+                          <span
+                            style={{
+                              fontSize: '0.68rem',
+                              padding: '2px 8px',
+                              borderRadius: '6px',
+                              background: 'rgba(56, 189, 248, 0.12)',
+                              color: '#38bdf8',
+                              border: '1px solid rgba(56, 189, 248, 0.25)',
+                              fontWeight: 700,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.3rem'
                             }}
                             title="Uploaded manually through Web Dashboard"
                           >
@@ -1308,19 +1301,19 @@ const UserDashboard = () => {
                     <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                       {formatDate(app.created_at)}
                     </div>
-                    <button 
+                    <button
                       onClick={() => { setSelectedAppForUpdate(app); setIsUpdateModalOpen(true); }}
-                      style={{ 
-                        background: 'rgba(99,102,241,0.1)', 
-                        border: '1px solid rgba(99,102,241,0.25)', 
-                        color: '#a5b4fc', 
-                        padding: '7px 14px', 
-                        borderRadius: '8px', 
-                        cursor: 'pointer', 
-                        display: 'flex', 
-                        alignItems: 'center', 
-                        gap: '0.4rem', 
-                        fontFamily: 'inherit', 
+                      style={{
+                        background: 'rgba(99,102,241,0.1)',
+                        border: '1px solid rgba(99,102,241,0.25)',
+                        color: '#a5b4fc',
+                        padding: '7px 14px',
+                        borderRadius: '8px',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.4rem',
+                        fontFamily: 'inherit',
                         fontSize: '0.82rem',
                         fontWeight: 600
                       }}
@@ -1367,7 +1360,7 @@ const UserDashboard = () => {
       )}
 
       {/* ── MODALS ──────────────────────────────────────────────────────── */}
-      
+
       {/* 1. Publish Upcoming Release Modal */}
       {publishModal.isOpen && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(10px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', overflowY: 'auto' }}>
@@ -1459,30 +1452,71 @@ const UserDashboard = () => {
                     </button>
                   </div>
 
-                  {/* Private Repo PAT Toggle */}
-                  <div style={{ marginBottom: '0.5rem' }}>
-                    <button
-                      type="button"
-                      onClick={() => setPublishModal(prev => ({ ...prev, showPatInput: !prev.showPatInput }))}
-                      style={{ background: 'none', border: 'none', color: '#a5b4fc', fontSize: '0.76rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', textDecoration: 'underline' }}
-                    >
-                      🔑 Private Repo? {publishModal.showPatInput ? 'Hide Token' : 'Add GitHub Personal Access Token'}
-                    </button>
-                    {publishModal.showPatInput && (
-                      <div style={{ marginTop: '0.35rem' }}>
-                        <input
-                          type="password"
-                          placeholder="GitHub Token (ghp_... with repo read permission)"
-                          value={publishModal.githubPat}
-                          onChange={(e) => setPublishModal(prev => ({ ...prev, githubPat: e.target.value }))}
-                          style={{ width: '100%', padding: '7px 11px', borderRadius: '8px', background: 'rgba(0,0,0,0.5)', border: '1px solid rgba(255,255,255,0.1)', color: 'white', fontSize: '0.8rem' }}
-                        />
-                        <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block', marginTop: '2px' }}>
-                          Saved in your browser localStorage. Requires only read access to releases.
-                        </span>
+                  {/* GitHub Account Connection / Private Repo Token */}
+                  {publishModal.githubPat ? (
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 10px', borderRadius: '8px', background: 'rgba(16, 185, 129, 0.1)', border: '1px solid rgba(16, 185, 129, 0.25)', marginBottom: '0.65rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', color: '#34d399', fontWeight: 700 }}>
+                        <CheckCircle2 size={13} />
+                        <span>GitHub Connected (Private & Public Access Active)</span>
                       </div>
-                    )}
-                  </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          localStorage.removeItem('cstore_gh_pat');
+                          setPublishModal(prev => ({ ...prev, githubPat: '' }));
+                        }}
+                        style={{ background: 'none', border: 'none', color: '#94a3b8', fontSize: '0.72rem', cursor: 'pointer', textDecoration: 'underline' }}
+                      >
+                        Disconnect
+                      </button>
+                    </div>
+                  ) : (
+                    <div style={{ marginBottom: '0.65rem' }}>
+                      <button
+                        type="button"
+                        onClick={() => setPublishModal(prev => ({ ...prev, showPatInput: !prev.showPatInput }))}
+                        style={{ background: 'none', border: 'none', color: '#a5b4fc', fontSize: '0.76rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', textDecoration: 'underline' }}
+                      >
+                        <Key size={11} /> {publishModal.showPatInput ? 'Hide GitHub Token Input' : 'Connect GitHub Token (for Private Repos)'}
+                      </button>
+                      {publishModal.showPatInput && (
+                        <div style={{ marginTop: '0.35rem', padding: '8px 10px', borderRadius: '8px', background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(255,255,255,0.08)' }}>
+                          <div style={{ display: 'flex', gap: '6px' }}>
+                            <input
+                              type="password"
+                              placeholder="Paste GitHub Token (ghp_...)"
+                              value={publishModal.githubPat}
+                              onChange={(e) => setPublishModal(prev => ({ ...prev, githubPat: e.target.value }))}
+                              style={{ flex: 1, padding: '6px 10px', borderRadius: '6px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.15)', color: 'white', fontSize: '0.78rem' }}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (publishModal.githubPat.trim()) {
+                                  localStorage.setItem('cstore_gh_pat', publishModal.githubPat.trim());
+                                  setPublishModal(prev => ({ ...prev, showPatInput: false }));
+                                }
+                              }}
+                              style={{ padding: '6px 12px', borderRadius: '6px', background: 'var(--primary)', color: 'white', border: 'none', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }}
+                            >
+                              Connect
+                            </button>
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '5px', flexWrap: 'wrap', gap: '4px' }}>
+                            <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Saved in browser. Requires read access to repo releases.</span>
+                            <a
+                              href="https://github.com/settings/tokens/new?description=CStore+Deployment&scopes=repo"
+                              target="_blank"
+                              rel="noreferrer"
+                              style={{ fontSize: '0.68rem', color: '#a5b4fc', textDecoration: 'underline' }}
+                            >
+                              Generate Token on GitHub (1-Click) ↗
+                            </a>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   {publishModal.githubError && (
                     <div style={{ color: '#ef4444', fontSize: '0.8rem', marginTop: '0.3rem' }}>{publishModal.githubError}</div>
@@ -1520,14 +1554,14 @@ const UserDashboard = () => {
                       <Sparkles size={12} /> Auto-detects Version & Icon
                     </span>
                   </label>
-                  <div 
-                    style={{ 
-                      position: 'relative', 
-                      border: publishModal.file ? '2px solid rgba(99, 102, 241, 0.4)' : '2px dashed var(--glass-border)', 
-                      borderRadius: '14px', 
-                      padding: '1.5rem', 
-                      textAlign: 'center', 
-                      cursor: 'pointer', 
+                  <div
+                    style={{
+                      position: 'relative',
+                      border: publishModal.file ? '2px solid rgba(99, 102, 241, 0.4)' : '2px dashed var(--glass-border)',
+                      borderRadius: '14px',
+                      padding: '1.5rem',
+                      textAlign: 'center',
+                      cursor: 'pointer',
                       background: publishModal.file ? 'rgba(99, 102, 241, 0.04)' : 'rgba(255,255,255,0.02)',
                       transition: 'all 0.2s ease'
                     }}
@@ -1569,15 +1603,15 @@ const UserDashboard = () => {
                   </div>
 
                   {publishModal.parsedMeta && (
-                    <div style={{ 
-                      marginTop: '0.65rem', 
-                      padding: '0.55rem 0.85rem', 
-                      background: 'linear-gradient(90deg, rgba(168, 85, 247, 0.12) 0%, rgba(99, 102, 241, 0.12) 100%)', 
-                      border: '1px solid rgba(168, 85, 247, 0.3)', 
-                      borderRadius: '10px', 
-                      display: 'flex', 
-                      alignItems: 'center', 
-                      gap: '0.6rem', 
+                    <div style={{
+                      marginTop: '0.65rem',
+                      padding: '0.55rem 0.85rem',
+                      background: 'linear-gradient(90deg, rgba(168, 85, 247, 0.12) 0%, rgba(99, 102, 241, 0.12) 100%)',
+                      border: '1px solid rgba(168, 85, 247, 0.3)',
+                      borderRadius: '10px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.6rem',
                       fontSize: '0.78rem',
                       color: '#e2e8f0'
                     }}>
@@ -1829,16 +1863,16 @@ const UserDashboard = () => {
                   App Icon (PNG, JPG, WebP)
                 </label>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-                  <div 
-                    style={{ 
-                      width: '48px', 
-                      height: '48px', 
-                      borderRadius: '12px', 
-                      background: 'rgba(255,255,255,0.04)', 
-                      border: '1px dashed var(--glass-border)', 
-                      display: 'flex', 
-                      alignItems: 'center', 
-                      justifyContent: 'center', 
+                  <div
+                    style={{
+                      width: '48px',
+                      height: '48px',
+                      borderRadius: '12px',
+                      background: 'rgba(255,255,255,0.04)',
+                      border: '1px dashed var(--glass-border)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
                       overflow: 'hidden',
                       flexShrink: 0
                     }}
@@ -1849,15 +1883,15 @@ const UserDashboard = () => {
                       <ImageIcon size={22} color="var(--text-muted)" />
                     )}
                   </div>
-                  <label style={{ 
-                    flex: 1, 
-                    padding: '9px 12px', 
-                    background: 'rgba(255,255,255,0.03)', 
-                    border: '1px solid var(--glass-border)', 
-                    borderRadius: '10px', 
-                    cursor: 'pointer', 
-                    display: 'flex', 
-                    alignItems: 'center', 
+                  <label style={{
+                    flex: 1,
+                    padding: '9px 12px',
+                    background: 'rgba(255,255,255,0.03)',
+                    border: '1px solid var(--glass-border)',
+                    borderRadius: '10px',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
                     justifyContent: 'space-between',
                     fontSize: '0.82rem',
                     color: teaserIconFile ? 'white' : 'var(--text-muted)'
@@ -1868,17 +1902,17 @@ const UserDashboard = () => {
                     <span style={{ padding: '3px 8px', borderRadius: '6px', background: 'rgba(99,102,241,0.2)', color: '#a5b4fc', fontWeight: 600, fontSize: '0.75rem', flexShrink: 0 }}>
                       Browse
                     </span>
-                    <input 
-                      type="file" 
-                      accept="image/*" 
-                      style={{ display: 'none' }} 
+                    <input
+                      type="file"
+                      accept="image/*"
+                      style={{ display: 'none' }}
                       onChange={(e) => {
                         const f = e.target.files[0];
                         if (f) {
                           setTeaserIconFile(f);
                           setTeaserIconPreview(URL.createObjectURL(f));
                         }
-                      }} 
+                      }}
                     />
                   </label>
                 </div>
@@ -1908,34 +1942,34 @@ const UserDashboard = () => {
 
       {/* ── 3. Detailed Coming Soon Teaser Modal ────────────────────────────── */}
       {selectedTeaserDetails && createPortal(
-        <div 
+        <div
           className={isClosingTeaser ? 'modal-backdrop-out' : 'modal-backdrop-in'}
-          style={{ 
-            position: 'fixed', 
+          style={{
+            position: 'fixed',
             top: 0,
             left: 0,
             right: 0,
             bottom: 0,
-            background: 'rgba(2, 6, 23, 0.85)', 
-            backdropFilter: 'blur(20px)', 
+            background: 'rgba(2, 6, 23, 0.85)',
+            backdropFilter: 'blur(20px)',
             WebkitBackdropFilter: 'blur(20px)',
-            display: 'flex', 
-            alignItems: 'center', 
-            justifyContent: 'center', 
-            zIndex: 99999, 
-            padding: '1.25rem' 
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 99999,
+            padding: '1.25rem'
           }}
           onClick={handleCloseTeaser}
         >
-          <div 
+          <div
             className={isClosingTeaser ? 'modal-card-out' : 'modal-card-in'}
-            style={{ 
-              width: '100%', 
-              maxWidth: '540px', 
+            style={{
+              width: '100%',
+              maxWidth: '540px',
               maxHeight: '85vh',
               overflowY: 'auto',
-              padding: '2rem', 
-              borderRadius: '24px', 
+              padding: '2rem',
+              borderRadius: '24px',
               border: selectedTeaserDetails.is_update ? '1px solid rgba(245, 158, 11, 0.4)' : '1px solid rgba(99, 102, 241, 0.4)',
               background: '#0b132b',
               boxShadow: '0 25px 60px rgba(0, 0, 0, 0.85), 0 0 30px rgba(99, 102, 241, 0.2)',
@@ -1969,11 +2003,11 @@ const UserDashboard = () => {
                     <h3 style={{ fontSize: '1.35rem', fontWeight: 800, color: 'white', margin: 0 }}>
                       {selectedTeaserDetails.app_name}
                     </h3>
-                    <span style={{ 
-                      fontSize: '0.72rem', 
-                      fontWeight: 800, 
-                      padding: '3px 8px', 
-                      borderRadius: '6px', 
+                    <span style={{
+                      fontSize: '0.72rem',
+                      fontWeight: 800,
+                      padding: '3px 8px',
+                      borderRadius: '6px',
                       background: selectedTeaserDetails.is_update ? 'rgba(245, 158, 11, 0.2)' : 'rgba(99, 102, 241, 0.2)',
                       color: selectedTeaserDetails.is_update ? '#fde68a' : '#c7d2fe',
                       border: selectedTeaserDetails.is_update ? '1px solid rgba(245, 158, 11, 0.35)' : '1px solid rgba(99, 102, 241, 0.35)',
@@ -2035,32 +2069,7 @@ const UserDashboard = () => {
             {/* Progress Milestone Bar */}
             <div style={{ marginBottom: '1.25rem', background: 'rgba(255, 255, 255, 0.03)', padding: '0.9rem 1rem', borderRadius: '12px', border: '1px solid rgba(255, 255, 255, 0.06)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.45rem', fontSize: '0.8rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Development Milestone:</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const item = selectedTeaserDetails;
-                      handleCloseTeaser();
-                      handleOpenEditTeaser(item);
-                    }}
-                    style={{
-                      background: 'rgba(99, 102, 241, 0.18)',
-                      border: '1px solid rgba(99, 102, 241, 0.35)',
-                      color: '#c084fc',
-                      padding: '2px 8px',
-                      borderRadius: '6px',
-                      fontSize: '0.7rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '4px'
-                    }}
-                  >
-                    <Sliders size={11} /> Edit Progress
-                  </button>
-                </div>
+                <span style={{ color: 'var(--text-muted)' }}>Development Milestone:</span>
                 <span style={{ fontWeight: 800, color: selectedTeaserDetails.is_update ? '#fbbf24' : '#818cf8' }}>
                   {selectedTeaserDetails.progress || 50}% Completed
                 </span>
@@ -2099,13 +2108,13 @@ const UserDashboard = () => {
             </div>
 
             {/* Metadata Footer: Creator info + GitHub repo */}
-            <div style={{ 
-              display: 'flex', 
-              flexWrap: 'wrap', 
-              justifyContent: 'space-between', 
-              alignItems: 'center', 
-              gap: '0.75rem', 
-              paddingTop: '1rem', 
+            <div style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '0.75rem',
+              paddingTop: '1rem',
               borderTop: '1px solid rgba(255, 255, 255, 0.08)',
               fontSize: '0.8rem',
               color: 'var(--text-muted)'
@@ -2116,9 +2125,9 @@ const UserDashboard = () => {
               </div>
 
               {selectedTeaserDetails.github_repo_url && (
-                <a 
-                  href={selectedTeaserDetails.github_repo_url} 
-                  target="_blank" 
+                <a
+                  href={selectedTeaserDetails.github_repo_url}
+                  target="_blank"
                   rel="noreferrer"
                   style={{ color: '#818cf8', display: 'inline-flex', alignItems: 'center', gap: '0.3rem', textDecoration: 'none', fontWeight: 600 }}
                 >
@@ -2128,12 +2137,13 @@ const UserDashboard = () => {
             </div>
 
             {/* Action Bar */}
-            <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1.25rem' }}>
+            <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1.25rem', flexWrap: 'wrap' }}>
               <button
                 type="button"
                 onClick={handleCloseTeaser}
                 style={{
                   flex: 1,
+                  minWidth: '80px',
                   padding: '11px',
                   borderRadius: '10px',
                   background: 'rgba(255, 255, 255, 0.06)',
@@ -2147,6 +2157,36 @@ const UserDashboard = () => {
                 Close
               </button>
 
+              <button
+                type="button"
+                onClick={() => {
+                  const item = selectedTeaserDetails;
+                  handleCloseTeaser();
+                  setTimeout(() => {
+                    handleOpenEditTeaser(item);
+                  }, 210);
+                }}
+                style={{
+                  flex: 1,
+                  minWidth: '110px',
+                  padding: '11px',
+                  borderRadius: '10px',
+                  background: 'rgba(99, 102, 241, 0.15)',
+                  border: '1px solid rgba(99, 102, 241, 0.35)',
+                  color: '#c7d2fe',
+                  cursor: 'pointer',
+                  fontWeight: 700,
+                  fontSize: '0.85rem',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '0.4rem',
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                <Edit3 size={14} /> Edit Teaser
+              </button>
+
               {!selectedTeaserDetails.is_published && (
                 <button
                   type="button"
@@ -2154,12 +2194,27 @@ const UserDashboard = () => {
                     const itemToPublish = selectedTeaserDetails;
                     handleCloseTeaser();
                     setTimeout(() => {
-                      setPublishModal({ isOpen: true, item: itemToPublish, file: null, loading: false, error: '', progress: 0 });
+                      setPublishModal({
+                        isOpen: true,
+                        item: itemToPublish,
+                        tab: 'file',
+                        file: null,
+                        githubRepo: itemToPublish.github_repo_url || '',
+                        githubPat: localStorage.getItem('cstore_gh_pat') || '',
+                        showPatInput: false,
+                        githubRelease: null,
+                        githubFetching: false,
+                        githubError: '',
+                        loading: false,
+                        error: '',
+                        progress: 0
+                      });
                     }, 210);
                   }}
                   className="btn-primary"
                   style={{
                     flex: 1.5,
+                    minWidth: '160px',
                     padding: '11px',
                     borderRadius: '10px',
                     background: selectedTeaserDetails.is_update ? 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)' : 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
@@ -2169,7 +2224,8 @@ const UserDashboard = () => {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    gap: '0.4rem'
+                    gap: '0.4rem',
+                    whiteSpace: 'nowrap'
                   }}
                 >
                   <Upload size={14} /> {selectedTeaserDetails.is_update ? 'Release Update Live' : 'Upload APK & Launch'}
@@ -2380,7 +2436,7 @@ const UserDashboard = () => {
             )}
 
             <form onSubmit={handleUpdateTeaserProgress} style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
-              
+
               {/* 1. Interactive Progress Slider Section */}
               <div style={{
                 background: 'rgba(0, 0, 0, 0.35)',

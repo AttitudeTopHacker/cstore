@@ -457,8 +457,7 @@ const AdminDashboard = () => {
             is_chunked: isChunked,
             chunk_count: totalChunks,
             updated_by_admin: true,
-            last_updated_by: `Admin (${user?.email || 'mohdsalman4151@gmail.com'})`,
-            updated_at: new Date().toISOString()
+            last_updated_by: `Admin (${user?.email || 'mohdsalman4151@gmail.com'})`
           })
           .eq('id', releaseItem.existing_app_id);
 
@@ -1239,7 +1238,7 @@ const AdminDashboard = () => {
                           key={item.id}
                           style={{
                             padding: '1.2rem 1.25rem',
-                            borderRadius: '14px',
+                            borderRadius: '16px',
                             background: 'rgba(255,255,255,0.03)',
                             border: item.is_published 
                               ? '1px solid rgba(16, 185, 129, 0.35)' 
@@ -1248,12 +1247,13 @@ const AdminDashboard = () => {
                                 : '1px solid var(--glass-border)',
                             display: 'flex',
                             flexDirection: 'column',
-                            gap: '0.75rem'
+                            gap: '0.85rem'
                           }}
                         >
+                          {/* 1. Header: Icon, Titles, Badges & Quick Action Icons */}
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-                              <div style={{ width: '42px', height: '42px', borderRadius: '10px', background: 'rgba(99,102,241,0.1)', border: '1px solid var(--glass-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flex: 1, minWidth: 0 }}>
+                              <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'rgba(99,102,241,0.1)', border: '1px solid var(--glass-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0 }}>
                                 {item.icon_url ? (
                                   <img src={item.icon_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                 ) : item.is_update ? (
@@ -1262,86 +1262,73 @@ const AdminDashboard = () => {
                                   <Rocket size={18} color="#f59e0b" />
                                 )}
                               </div>
-                              <div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.25rem' }}>
-                                  <span style={{ fontWeight: 700, color: 'white', fontSize: '1.05rem' }}>{item.app_name}</span>
+                              <div style={{ flex: 1, minWidth: 0 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.2rem' }}>
+                                  <span style={{ fontWeight: 800, color: 'white', fontSize: '1.05rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.app_name}</span>
                                   <span style={{ fontSize: '0.8rem', color: '#a5b4fc', fontWeight: 600 }}>{item.version}</span>
-                                {item.is_update ? (
-                                  <span style={{ fontSize: '0.66rem', padding: '3px 9px', borderRadius: '20px', background: 'rgba(245, 158, 11, 0.15)', color: '#fbbf24', border: '1px solid rgba(245, 158, 11, 0.35)', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}>
-                                    <RefreshCw size={11} /> APP UPDATE
-                                  </span>
-                                ) : (
-                                  <span style={{ fontSize: '0.66rem', padding: '3px 9px', borderRadius: '20px', background: 'rgba(168, 85, 247, 0.15)', color: '#c084fc', border: '1px solid rgba(168, 85, 247, 0.35)', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}>
-                                    <Rocket size={11} /> NEW LAUNCH
-                                  </span>
-                                )}
-                                {item.github_repo_url ? (
-                                  <span style={{ fontSize: '0.64rem', padding: '3px 8px', borderRadius: '20px', background: 'rgba(99, 102, 241, 0.12)', color: '#a5b4fc', border: '1px solid rgba(99, 102, 241, 0.25)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}>
-                                    <GitBranch size={10} /> GitHub CI/CD
-                                  </span>
-                                ) : (
-                                  <span style={{ fontSize: '0.64rem', padding: '3px 8px', borderRadius: '20px', background: 'rgba(56, 189, 248, 0.1)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.2)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}>
-                                    <Upload size={10} /> Manual Upload
-                                  </span>
-                                )}
-                                {item.is_published && (
-                                  <span style={{ fontSize: '0.64rem', padding: '3px 8px', borderRadius: '20px', background: 'rgba(16, 185, 129, 0.2)', color: '#34d399', border: '1px solid rgba(16, 185, 129, 0.35)', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}>
-                                    LIVE ON CSTORE
-                                  </span>
+                                  {item.is_update ? (
+                                    <span style={{ fontSize: '0.64rem', padding: '2px 8px', borderRadius: '20px', background: 'rgba(245, 158, 11, 0.15)', color: '#fbbf24', border: '1px solid rgba(245, 158, 11, 0.35)', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                      <RefreshCw size={10} /> APP UPDATE
+                                    </span>
+                                  ) : (
+                                    <span style={{ fontSize: '0.64rem', padding: '2px 8px', borderRadius: '20px', background: 'rgba(168, 85, 247, 0.15)', color: '#c084fc', border: '1px solid rgba(168, 85, 247, 0.35)', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                      <Rocket size={10} /> NEW LAUNCH
+                                    </span>
+                                  )}
+                                  {item.github_repo_url ? (
+                                    <span style={{ fontSize: '0.64rem', padding: '2px 7px', borderRadius: '20px', background: 'rgba(99, 102, 241, 0.12)', color: '#a5b4fc', border: '1px solid rgba(99, 102, 241, 0.25)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                      <GitBranch size={9} /> GitHub CI/CD
+                                    </span>
+                                  ) : (
+                                    <span style={{ fontSize: '0.64rem', padding: '2px 7px', borderRadius: '20px', background: 'rgba(56, 189, 248, 0.1)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.2)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                      <Upload size={9} /> Manual Upload
+                                    </span>
+                                  )}
+                                </div>
+                                {item.is_update && linkedApp && (
+                                  <div style={{ fontSize: '0.75rem', color: '#f59e0b', marginBottom: '0.15rem' }}>
+                                    Target App: <strong>{linkedApp.name}</strong> (v{linkedApp.version} ➔ {item.version})
+                                  </div>
                                 )}
                               </div>
-                              {item.is_update && linkedApp && (
-                                <div style={{ fontSize: '0.75rem', color: '#f59e0b', marginBottom: '0.2rem' }}>
-                                  Target App: <strong>{linkedApp.name}</strong> (v{linkedApp.version} ➔ {item.version})
-                                </div>
-                              )}
-                              <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>{item.tagline || item.description}</div>
                             </div>
-                          </div>
 
-                            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                            {/* Clean Top-Right Actions (Edit & Delete only, no overflowing buttons) */}
+                            <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', flexShrink: 0 }}>
                               <button
                                 onClick={() => handleOpenEditTeaser(item)}
                                 style={{
-                                  background: 'rgba(99, 102, 241, 0.15)',
-                                  border: '1px solid rgba(99, 102, 241, 0.3)',
-                                  color: '#c084fc',
-                                  padding: '6px 10px',
+                                  background: 'rgba(255, 255, 255, 0.06)',
+                                  border: '1px solid rgba(255, 255, 255, 0.15)',
+                                  color: '#c7d2fe',
+                                  padding: '5px 9px',
                                   borderRadius: '8px',
                                   cursor: 'pointer',
-                                  fontSize: '0.75rem',
+                                  fontSize: '0.74rem',
                                   fontWeight: 700,
                                   display: 'flex',
                                   alignItems: 'center',
-                                  gap: '0.35rem'
+                                  gap: '0.3rem',
+                                  transition: 'all 0.2s'
                                 }}
-                                title="Edit pipeline progress & release info"
+                                title="Edit teaser details & progress"
                               >
-                                <Sliders size={12} /> Edit Progress
+                                <Edit3 size={12} /> Edit
                               </button>
-                              {!item.is_published && (
-                                <button
-                                  onClick={() => setPublishModal({ isOpen: true, item, file: null, loading: false, error: '', progress: 0 })}
-                                  style={{
-                                    background: item.is_update ? 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)' : 'var(--accent-gradient)',
-                                    border: 'none',
-                                    color: 'white',
-                                    padding: '6px 12px',
-                                    borderRadius: '8px',
-                                    cursor: 'pointer',
-                                    fontSize: '0.75rem',
-                                    fontWeight: 700,
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '0.35rem'
-                                  }}
-                                >
-                                  <Upload size={12} /> Launch / Upload APK
-                                </button>
-                              )}
                               <button
                                 onClick={() => handleDeleteUpcoming(item.id, item.app_name)}
-                                style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', color: '#ef4444', padding: '6px 10px', borderRadius: '8px', cursor: 'pointer', fontSize: '0.8rem' }}
+                                style={{
+                                  background: 'rgba(239, 68, 68, 0.1)',
+                                  border: '1px solid rgba(239, 68, 68, 0.25)',
+                                  color: '#ef4444',
+                                  padding: '5px 8px',
+                                  borderRadius: '8px',
+                                  cursor: 'pointer',
+                                  fontSize: '0.74rem',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  transition: 'all 0.2s'
+                                }}
                                 title="Delete Teaser"
                               >
                                 <Trash2 size={13} />
@@ -1349,15 +1336,16 @@ const AdminDashboard = () => {
                             </div>
                           </div>
 
-                          {/* Progress Bar */}
+                          {/* 2. Description */}
+                          <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
+                            {item.tagline || item.description || 'Upcoming Android release.'}
+                          </div>
+
+                          {/* 3. Progress Bar */}
                           <div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.72rem', color: 'var(--text-muted)', marginBottom: '3px' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.74rem', color: 'var(--text-muted)', marginBottom: '4px' }}>
                               <span>Pipeline Status</span>
-                              <span 
-                                onClick={() => handleOpenEditTeaser(item)}
-                                style={{ color: '#a5b4fc', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}
-                                title="Click to edit progress"
-                              >
+                              <span style={{ color: '#a5b4fc', fontWeight: 700 }}>
                                 {item.progress}% Completed
                               </span>
                             </div>
@@ -1370,9 +1358,35 @@ const AdminDashboard = () => {
                             </div>
                           </div>
 
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', color: 'var(--text-muted)', borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: '6px' }}>
-                            <span>Target: <strong style={{ color: '#e2e8f0' }}>{item.estimated_release}</strong></span>
-                            <span>Submitted by: <strong style={{ color: '#a5b4fc' }}>{item.creator_email || 'Unknown User'}</strong></span>
+                          {/* 4. Footer: Target, Submitted by & Launch Button */}
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', color: 'var(--text-muted)', borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '8px', flexWrap: 'wrap', gap: '0.6rem' }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                              <span>Target: <strong style={{ color: '#e2e8f0' }}>{item.estimated_release}</strong></span>
+                              <span style={{ fontSize: '0.72rem' }}>By: <strong style={{ color: '#a5b4fc' }}>{item.creator_email || 'Unknown User'}</strong></span>
+                            </div>
+
+                            {item.is_published ? (
+                              <span style={{ fontSize: '0.66rem', padding: '3px 10px', borderRadius: '20px', background: 'rgba(16, 185, 129, 0.2)', color: '#34d399', border: '1px solid rgba(16, 185, 129, 0.35)', fontWeight: 800 }}>
+                                LIVE ON CSTORE
+                              </span>
+                            ) : (
+                              <button
+                                onClick={() => setPublishModal({ isOpen: true, item, file: null, loading: false, error: '', progress: 0 })}
+                                className="btn-primary"
+                                style={{
+                                  background: item.is_update ? 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)' : 'var(--accent-gradient)',
+                                  padding: '7px 14px',
+                                  borderRadius: '9px',
+                                  fontSize: '0.78rem',
+                                  fontWeight: 700,
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '0.35rem'
+                                }}
+                              >
+                                <Rocket size={13} /> Launch Live
+                              </button>
+                            )}
                           </div>
                         </div>
                       );
